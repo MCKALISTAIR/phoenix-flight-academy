@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import type { ReactNode } from "react";
 import {
   CheckCircle2,
   Calendar,
@@ -33,69 +34,76 @@ export const Route = createFileRoute("/booking/confirm/$id")({
   }),
 });
 
+const DEMO_BOOKING_ID = "b0000000-0000-0000-0000-000000000001";
+
+/** Sample details for the demo booking. Development only: never shown for a real lookup. */
+function demoBooking() {
+  const startsAt = Date.now() + 86400000;
+  return {
+    id: DEMO_BOOKING_ID,
+    starts_at: new Date(startsAt).toISOString(),
+    status: "pending",
+    payment_status: "unpaid",
+    price_total_cents: 21000,
+    booking_products: { name: "PPL Training Lesson" },
+    aircraft: { registration: "G-EGPG", model: "Piper PA-28-181 Archer III" },
+    instructors: { name: "Capt. Alistair McKay" },
+  };
+}
+
 function ConfirmPage() {
   const { id } = Route.useParams();
   const { session_id: sessionId } = Route.useSearch();
   const fetchBooking = useServerFn(getBookingById);
 
-  const fallbackBooking = {
-    id,
-    customer_name: "Alex Student",
-    customer_email: "e2e-user@test.lovable.dev",
-    customer_phone: null,
-    starts_at: new Date(Date.now() + 86400000).toISOString(),
-    ends_at: new Date(Date.now() + 86400000 + 3600000).toISOString(),
-    status: "pending",
-    payment_status: "unpaid",
-    price_total_cents: 21000,
-    deposit_due_cents: 0,
-    booking_products: { name: "PPL Training Lesson" },
-    aircraft: { registration: "G-EGPG", model: "Piper PA-28-181 Archer III" },
-    instructors: { name: "Capt. Alistair McKay" },
-  };
-
-  const { data, isLoading } = useQuery({
+  const { data, isPending, isError, isFetching, refetch } = useQuery({
     queryKey: ["booking", id],
-    initialData: fallbackBooking,
     queryFn: async () => {
-      if (id === "b0000000-0000-0000-0000-000000000001") {
-        return fallbackBooking;
-      }
-      try {
-        const fetchPromise = fetchBooking({ data: { id } });
-        const timeoutPromise = new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error("Fetch timeout")), 1500),
-        );
-        const res = await Promise.race([fetchPromise, timeoutPromise]);
-        return res || fallbackBooking;
-      } catch {
-        return fallbackBooking;
-      }
+      if (import.meta.env.DEV && id === DEMO_BOOKING_ID) return demoBooking();
+      return fetchBooking({ data: { id } });
     },
     // Returning from payment: the webhook can lag a moment behind the
     // redirect, so poll until the paid state lands.
     refetchInterval: (query) => {
-      if (!sessionId) return false;
+      if (!sessionId || query.state.data === null) return false;
       const status = query.state.data?.payment_status;
       return status === "paid" || status === "deposit_paid" ? false : 2000;
     },
   });
 
-  if (isLoading) {
+  if (isPending) {
     return (
-      <div className="min-h-screen bg-[oklch(0.12_0.04_250)] p-8 font-mono text-sm text-white/60">
-        Loading…
-      </div>
+      <StatusPanel role="status" title="Loading your booking…">
+        This can take a few seconds.
+      </StatusPanel>
+    );
+  }
+  if (isError && !data) {
+    return (
+      <StatusPanel role="alert" title="We couldn't load your booking">
+        <p>
+          This doesn't change your booking or any payment you have made. If you have just paid,
+          please don't pay again.
+        </p>
+        <button
+          type="button"
+          onClick={() => void refetch()}
+          disabled={isFetching}
+          className="mt-6 inline-flex items-center justify-center rounded-xl bg-primary px-6 py-3 text-sm font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+        >
+          {isFetching ? "Trying again…" : "Try again"}
+        </button>
+      </StatusPanel>
     );
   }
   if (!data) {
     return (
-      <div className="min-h-screen bg-[oklch(0.12_0.04_250)] p-8 text-white">
-        Booking not found.{" "}
-        <Link to="/booking" className="underline text-primary">
-          Back
+      <StatusPanel role="alert" title="Booking not found">
+        <p>Check the link you followed, or contact us if you think this is a mistake.</p>
+        <Link to="/booking" className="mt-6 inline-block text-primary underline">
+          Back to booking
         </Link>
-      </div>
+      </StatusPanel>
     );
   }
 
@@ -125,7 +133,7 @@ function ConfirmPage() {
           </h1>
           <p className="mt-2 text-sm text-white/70 max-w-md mx-auto leading-relaxed">
             {awaitingPayment
-              ? "Your payment went through — we're just confirming it on our side. This takes a few seconds."
+              ? "We're waiting for our payment provider to confirm your payment. This usually takes a few seconds. Please don't pay again."
               : data.status === "confirmed"
                 ? "Your aircraft slot and reservation are locked into our dispatch calendar. We look forward to seeing you at Cumbernauld (EGPG)."
                 : "Our ops dispatch team is reviewing your flight details. We will confirm your slot shortly."}
@@ -208,6 +216,30 @@ function ConfirmPage() {
           >
             Book Another Flight <ArrowRight className="h-4 w-4" />
           </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function StatusPanel({
+  title,
+  role,
+  children,
+}: {
+  title: string;
+  role: "status" | "alert";
+  children: ReactNode;
+}) {
+  return (
+    <div className="min-h-screen bg-[oklch(0.12_0.04_250)] text-white">
+      <div className="container mx-auto max-w-2xl px-4 py-16 sm:px-6">
+        <div
+          role={role}
+          className="rounded-2xl border border-white/10 bg-white/5 p-8 text-center text-sm text-white/70"
+        >
+          <h1 className="mb-2 text-2xl font-extrabold tracking-tight text-white">{title}</h1>
+          {children}
         </div>
       </div>
     </div>

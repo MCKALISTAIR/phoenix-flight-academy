@@ -1,6 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
+import type Stripe from "stripe";
 import { z } from "zod";
-import { type StripeEnv, createStripeClient, getStripeErrorMessage } from "@/lib/stripe.server";
+import {
+  type StripeEnv,
+  createStripeClient,
+  describeStripeFailure,
+  getStripeErrorMessage,
+} from "@/lib/stripe.server";
+import { logError } from "@/lib/log";
+import { PAYMENT_UNAVAILABLE_MESSAGE } from "@/lib/payment-messages";
 
 type CheckoutResult = { clientSecret: string } | { error: string };
 
@@ -111,41 +119,47 @@ export const createBookingCheckout = createServerFn({ method: "POST" })
         throw new Error("Amount due must be at least £0.50.");
       }
 
-      const stripe = createStripeClient(data.environment as StripeEnv);
+      let session: Stripe.Checkout.Session;
+      try {
+        const stripe = createStripeClient(data.environment as StripeEnv);
 
-      const session = await stripe.checkout.sessions.create({
-        line_items: [
-          {
-            price_data: {
-              currency: "gbp",
-              product_data: {
-                name: product?.name ?? "Phoenix Flight Training Booking",
-                description:
-                  mode === "deposit"
-                    ? `Deposit — ${new Date(row.starts_at).toLocaleDateString("en-GB")}`
-                    : `Flight on ${new Date(row.starts_at).toLocaleDateString("en-GB")}`,
-                tax_code: SERVICES_TAX_CODE,
+        session = await stripe.checkout.sessions.create({
+          line_items: [
+            {
+              price_data: {
+                currency: "gbp",
+                product_data: {
+                  name: product?.name ?? "Phoenix Flight Training Booking",
+                  description:
+                    mode === "deposit"
+                      ? `Deposit — ${new Date(row.starts_at).toLocaleDateString("en-GB")}`
+                      : `Flight on ${new Date(row.starts_at).toLocaleDateString("en-GB")}`,
+                  tax_code: SERVICES_TAX_CODE,
+                },
+                unit_amount: amountDueCents,
               },
-              unit_amount: amountDueCents,
+              quantity: 1,
             },
-            quantity: 1,
+          ],
+          mode: "payment",
+          ui_mode: "embedded_page",
+          return_url: data.returnUrl,
+          customer_email: row.customer_email,
+          // Tax calculation and collection at checkout; the school handles
+          // registration, filing and remittance.
+          automatic_tax: { enabled: true },
+          payment_intent_data: {
+            description: `${product?.name ?? "Flight booking"} — Phoenix Flight Training`,
           },
-        ],
-        mode: "payment",
-        ui_mode: "embedded_page",
-        return_url: data.returnUrl,
-        customer_email: row.customer_email,
-        // Tax calculation and collection at checkout; the school handles
-        // registration, filing and remittance.
-        automatic_tax: { enabled: true },
-        payment_intent_data: {
-          description: `${product?.name ?? "Flight booking"} — Phoenix Flight Training`,
-        },
-        metadata: {
-          bookingId: row.id,
-          paymentMode: mode,
-        },
-      });
+          metadata: {
+            bookingId: row.id,
+            paymentMode: mode,
+          },
+        });
+      } catch (err) {
+        logError("createBookingCheckout", describeStripeFailure(err));
+        return { error: PAYMENT_UNAVAILABLE_MESSAGE };
+      }
 
       await supabaseAdmin
         .from("bookings")
