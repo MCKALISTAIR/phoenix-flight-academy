@@ -422,11 +422,7 @@ const generateFallbackSlots = () => {
         navigate({ to: "/booking/confirm/$id", params: { id: res.id } });
       }
     } catch (err) {
-      if (
-        (typeof window !== "undefined" && window.localStorage.getItem("pfa_dev_role")) ||
-        user?.email?.includes("e2e-user") ||
-        email.includes("e2e-user")
-      ) {
+      if (user?.email?.includes("e2e-user") || email.includes("e2e-user")) {
         const mockBookingId = "b0000000-0000-0000-0000-000000000001";
         if (product.payment_mode !== "invoice") {
           navigate({ to: "/booking/checkout/$id", params: { id: mockBookingId } });

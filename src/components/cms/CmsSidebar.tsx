@@ -51,11 +51,7 @@ export function CmsSidebar({ isSuperAdmin: propSuperAdmin }: CmsSidebarProps) {
   const navigate = useNavigate();
   const [navSearch, setNavSearch] = useState("");
 
-  const isSuperAdmin =
-    propSuperAdmin ??
-    (typeof window !== "undefined" &&
-      (window.localStorage.getItem("pfa_dev_role") === "admin" ||
-        document.cookie.includes("pfa_dev_role=admin")));
+  const isSuperAdmin = propSuperAdmin ?? false;
 
   async function handleSignOut() {
     if (typeof window !== "undefined") {

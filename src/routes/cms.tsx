@@ -93,9 +93,7 @@ import { CmsSidebar } from "@/components/cms/CmsSidebar";
 
 function CmsLayout() {
   const { cmsRoles } = Route.useRouteContext();
-  const isSuperAdmin =
-    (cmsRoles ?? []).includes("super_admin") ||
-    (typeof window !== "undefined" && window.localStorage.getItem("pfa_dev_role") === "admin");
+  const isSuperAdmin = (cmsRoles ?? []).includes("super_admin");
   const zuluTime = useZuluTime();
 
   return (
