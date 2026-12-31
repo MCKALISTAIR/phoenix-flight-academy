@@ -16,12 +16,24 @@ export const Route = createFileRoute("/cms/mock-payments")({
       throw redirect({ to: "/login", search: { redirect: location.href } });
     }
   },
-  component: MockPaymentsPage,
+  component: import.meta.env.DEV ? MockPaymentsPage : MockPaymentsUnavailable,
   head: () => ({ meta: [{ title: "Mock Payments | CMS" }] }),
 });
 
 function money(cents: number) {
   return `£${(cents / 100).toFixed(2)}`;
+}
+
+function MockPaymentsUnavailable() {
+  return (
+    <div className="p-8 text-white">
+      <h1 className="text-2xl font-extrabold">Mock Payments</h1>
+      <p className="mt-2 text-sm text-white/70">
+        Mock payments are only available in development. To record a payment you have received, use
+        the booking's own payment controls.
+      </p>
+    </div>
+  );
 }
 
 function MockPaymentsPage() {
@@ -82,8 +94,7 @@ function MockPaymentsPage() {
         <div>
           <h1 className="text-2xl font-extrabold">Mock Payments</h1>
           <p className="text-sm text-white/50">
-            Simulate the payment-provider webhook for any booking. Dev/admin only — replace when a
-            real provider is live.
+            Simulate the payment-provider webhook for any booking. Development only, admins only.
           </p>
         </div>
       </div>

@@ -1,20 +1,43 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createMiddleware, createServerFn } from "@tanstack/react-start";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { supabase } from "@/integrations/supabase/client";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Database } from "@/integrations/supabase/types";
+import { assertMockPaymentsAllowed } from "@/lib/mock-payments-guard";
 
 /**
  * MOCK PAYMENT LAYER
  * ------------------
- * Stand-in for a real provider (Stripe / Paddle) so the booking flow is wired
- * end-to-end. Swap `completeMockPayment` for a real webhook handler when a
- * provider is chosen — the booking-side contract (payment_status + status
- * transitions) stays identical.
+ * Lets an admin simulate a payment result from /cms/mock-payments while
+ * developing. Real payments go through payments.functions.ts and the webhook at
+ * /api/public/payments/webhook. Every function here must keep both checks:
+ * development only, then a signed-in admin.
  */
 
+const requireMockPaymentsAllowed = createMiddleware({ type: "function" }).server(
+  async ({ next }) => {
+    assertMockPaymentsAllowed({
+      isDevBuild: import.meta.env.DEV,
+      nodeEnv: process.env.NODE_ENV,
+    });
+    return next();
+  },
+);
+
+async function assertAdmin(client: SupabaseClient<Database>, userId: string) {
+  const { data, error } = await client.from("user_roles").select("role").eq("user_id", userId);
+  if (error) throw new Error(error.message);
+  if (!data.some(({ role }) => role === "admin" || role === "super_admin")) {
+    throw new Error("Forbidden: admin role required");
+  }
+}
+
 export const getCheckoutSession = createServerFn({ method: "GET" })
+  .middleware([requireMockPaymentsAllowed, requireSupabaseAuth])
   .inputValidator((input) => z.object({ bookingId: z.string().uuid() }).parse(input))
-  .handler(async ({ data }) => {
-    const { data: row, error } = await supabase
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { data: row, error } = await context.supabase
       .from("bookings")
       .select(
         "id, price_total_cents, deposit_due_cents, amount_paid_cents, payment_status, status, customer_email, customer_name, starts_at, booking_products(name, payment_mode, requires_approval)",
@@ -58,6 +81,7 @@ export const getCheckoutSession = createServerFn({ method: "GET" })
   });
 
 export const completeMockPayment = createServerFn({ method: "POST" })
+  .middleware([requireMockPaymentsAllowed, requireSupabaseAuth])
   .inputValidator((input) =>
     z
       .object({
@@ -66,10 +90,9 @@ export const completeMockPayment = createServerFn({ method: "POST" })
       })
       .parse(input),
   )
-  .handler(async ({ data }) => {
-    // Use admin client so guest checkouts (no auth session) can complete the
-    // mock payment. In a real integration this is the webhook handler, which
-    // always runs as a trusted server caller.
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    // Writes with the service role, as the real payment webhook does.
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const { data: row, error: loadErr } = await supabaseAdmin

@@ -42,6 +42,14 @@ export function createStripeClient(env: StripeEnv): Stripe {
   });
 }
 
+/** Safe to log: Stripe's own messages can quote customer input, so they are left out. */
+export function describeStripeFailure(error: unknown): string {
+  if (error instanceof Stripe.errors.StripeError) {
+    return [error.type, error.code, error.param, error.requestId].filter(Boolean).join(", ");
+  }
+  return error instanceof Error ? error.message : "Unknown payment provider error";
+}
+
 export function getStripeErrorMessage(error: unknown): string {
   if (error && typeof error === "object") {
     const stripeError = error as {

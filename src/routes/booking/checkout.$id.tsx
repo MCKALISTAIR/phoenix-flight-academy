@@ -1,11 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { EmbeddedCheckoutProvider, EmbeddedCheckout } from "@stripe/react-stripe-js";
+import type { Stripe } from "@stripe/stripe-js";
 import { CreditCard, AlertCircle, ArrowLeft, ShieldCheck } from "lucide-react";
 import { getPublicCheckoutSession, createBookingCheckout } from "@/lib/payments.functions";
 import { getStripe, getStripeEnvironment } from "@/lib/stripe";
+import { PAYMENT_UNAVAILABLE_MESSAGE } from "@/lib/payment-messages";
 import { PaymentTestModeBanner } from "@/components/PaymentTestModeBanner";
 
 export const Route = createFileRoute("/booking/checkout/$id")({
@@ -36,6 +38,26 @@ function CheckoutPage() {
   });
 
   const [error, setError] = useState<string | null>(null);
+  const [stripe, setStripe] = useState<Stripe | null>(null);
+
+  // getStripe() throws when payments are not configured and rejects when
+  // Stripe's script cannot load. Both must reach the customer as an error.
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      try {
+        const loaded = await getStripe();
+        if (!loaded) throw new Error("Stripe did not load");
+        if (active) setStripe(loaded);
+      } catch {
+        if (active) setError(PAYMENT_UNAVAILABLE_MESSAGE);
+      }
+    };
+    void load();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Stable across renders — changing this function remounts the payment form.
   const fetchClientSecret = useCallback(async (): Promise<string> => {
@@ -47,7 +69,10 @@ function CheckoutPage() {
       setError(result.error);
       throw new Error(result.error);
     }
-    if (!result.clientSecret) throw new Error("Payment provider did not return a session.");
+    if (!result.clientSecret) {
+      setError(PAYMENT_UNAVAILABLE_MESSAGE);
+      throw new Error("Payment provider did not return a session.");
+    }
     return result.clientSecret;
   }, [id, startCheckout]);
 
@@ -124,18 +149,29 @@ function CheckoutPage() {
           </div>
 
           {error && (
-            <div className="mt-5 rounded-xl border border-destructive/30 bg-destructive/10 p-3.5 text-xs text-destructive flex items-start gap-2.5">
+            <div
+              role="alert"
+              className="mt-5 flex items-start gap-2.5 rounded-xl border border-red-400/40 bg-red-500/10 p-3.5 text-sm text-red-200"
+            >
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               <div className="leading-relaxed">{error}</div>
             </div>
           )}
 
           {/* Embedded card payment form */}
-          <div className="mt-6 rounded-xl bg-white p-2 sm:p-3" id="checkout">
-            <EmbeddedCheckoutProvider stripe={getStripe()} options={{ fetchClientSecret }}>
-              <EmbeddedCheckout />
-            </EmbeddedCheckoutProvider>
-          </div>
+          {!error && (
+            <div className="mt-6 rounded-xl bg-white p-2 sm:p-3" id="checkout">
+              {stripe ? (
+                <EmbeddedCheckoutProvider stripe={stripe} options={{ fetchClientSecret }}>
+                  <EmbeddedCheckout />
+                </EmbeddedCheckoutProvider>
+              ) : (
+                <p role="status" className="p-4 text-center text-sm text-slate-600">
+                  Loading secure payment…
+                </p>
+              )}
+            </div>
+          )}
 
           <div className="flex items-center justify-center gap-3 pt-3 text-[11px] font-mono text-white/40">
             <span>Visa</span>
