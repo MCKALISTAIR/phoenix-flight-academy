@@ -2,12 +2,12 @@ import { createServerFn } from "@tanstack/react-start";
 import type Stripe from "stripe";
 import { z } from "zod";
 import {
-  type StripeEnv,
   createStripeClient,
   describeStripeFailure,
   getStripeErrorMessage,
 } from "@/lib/stripe.server";
 import { logError } from "@/lib/log";
+import { resolvePaymentMode } from "@/lib/payment-mode";
 import { PAYMENT_UNAVAILABLE_MESSAGE } from "@/lib/payment-messages";
 
 type CheckoutResult = { clientSecret: string } | { error: string };
@@ -68,7 +68,7 @@ export const getPublicCheckoutSession = createServerFn({ method: "GET" })
  * -----------------------
  * Creates an embedded checkout session for the amount due on a booking
  * (deposit or full, computed server-side from the booking record — the
- * client can never name its own price). The webhook at
+ * client can never name its own price, nor choose test or live mode). The webhook at
  * /api/public/payments/webhook applies the paid status transitions; this
  * function only starts the session.
  */
@@ -78,7 +78,6 @@ export const createBookingCheckout = createServerFn({ method: "POST" })
       .object({
         bookingId: z.string().uuid(),
         returnUrl: z.string().url(),
-        environment: z.enum(["sandbox", "live"]),
       })
       .parse(input),
   )
@@ -121,7 +120,7 @@ export const createBookingCheckout = createServerFn({ method: "POST" })
 
       let session: Stripe.Checkout.Session;
       try {
-        const stripe = createStripeClient(data.environment as StripeEnv);
+        const stripe = createStripeClient(resolvePaymentMode(import.meta.env.MODE));
 
         session = await stripe.checkout.sessions.create({
           line_items: [
