@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import type { PaymentMode } from "@/lib/payment-mode";
 
 const getEnv = (key: string): string => {
   const value = process.env[key];
@@ -6,7 +7,7 @@ const getEnv = (key: string): string => {
   return value;
 };
 
-export type StripeEnv = "sandbox" | "live";
+export type StripeEnv = PaymentMode;
 
 const GATEWAY_STRIPE_BASE = "https://connector-gateway.lovable.dev/stripe";
 

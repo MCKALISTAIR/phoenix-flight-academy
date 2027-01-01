@@ -1,4 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { logError } from "@/lib/log";
+import { resolvePaymentMode } from "@/lib/payment-mode";
 import { type StripeEnv, verifyWebhook } from "@/lib/stripe.server";
 
 /**
@@ -96,7 +98,13 @@ export const Route = createFileRoute("/api/public/payments/webhook")({
           console.error("Webhook received with invalid or missing env:", rawEnv);
           return Response.json({ received: true, ignored: "invalid env" });
         }
-        const env: StripeEnv = rawEnv;
+        const env: StripeEnv = resolvePaymentMode(import.meta.env.MODE);
+        // Refused before any verification or write. An error status, not a 200,
+        // so the provider reports and retries a misdirected live event.
+        if (rawEnv !== env) {
+          logError("payments webhook", `Refused a ${rawEnv} event: this deployment is ${env}`);
+          return new Response("Payment mode not accepted", { status: 403 });
+        }
         try {
           const event = await verifyWebhook(request, env);
 

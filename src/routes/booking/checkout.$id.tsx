@@ -6,7 +6,7 @@ import { EmbeddedCheckoutProvider, EmbeddedCheckout } from "@stripe/react-stripe
 import type { Stripe } from "@stripe/stripe-js";
 import { CreditCard, AlertCircle, ArrowLeft, ShieldCheck } from "lucide-react";
 import { getPublicCheckoutSession, createBookingCheckout } from "@/lib/payments.functions";
-import { getStripe, getStripeEnvironment } from "@/lib/stripe";
+import { getStripe } from "@/lib/stripe";
 import { PAYMENT_UNAVAILABLE_MESSAGE } from "@/lib/payment-messages";
 import { PaymentTestModeBanner } from "@/components/PaymentTestModeBanner";
 
@@ -63,7 +63,7 @@ function CheckoutPage() {
   const fetchClientSecret = useCallback(async (): Promise<string> => {
     const returnUrl = `${window.location.origin}/booking/confirm/${id}?session_id={CHECKOUT_SESSION_ID}`;
     const result = await startCheckout({
-      data: { bookingId: id, returnUrl, environment: getStripeEnvironment() },
+      data: { bookingId: id, returnUrl },
     });
     if ("error" in result) {
       setError(result.error);
