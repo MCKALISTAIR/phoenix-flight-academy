@@ -12,6 +12,7 @@ import {
   Inbox,
 } from "lucide-react";
 import { requireAdmin } from "@/lib/auth-guards";
+import { TestBookingBadge } from "@/components/cms/test-booking-badge";
 import { getDashboardSnapshot } from "@/lib/dashboard.functions";
 import { DEFAULT_TIMEZONE } from "@/lib/timezone";
 
@@ -228,7 +229,10 @@ function CmsDashboard() {
                   {time(f.startsAt)}
                 </span>
                 <div>
-                  <p className="text-sm font-bold text-white">{f.customerName}</p>
+                  <p className="text-sm font-bold text-white">
+                    {f.customerName}
+                    <TestBookingBadge isTest={f.isTest} />
+                  </p>
                   <p className="text-xs text-white/40 flex items-center gap-2">
                     <span>{f.productName}</span>
                     <span>·</span>

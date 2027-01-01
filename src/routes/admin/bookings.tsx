@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ClipboardList, Search, RefreshCw, BadgeCheck, CirclePoundSterling, X, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { requireAdmin } from "@/lib/auth-guards";
+import { TestBookingBadge } from "@/components/cms/test-booking-badge";
 import {
   listAllBookings,
   recordManualPayment,
@@ -277,7 +278,10 @@ function AdminBookingsPage() {
                       className="border-b border-white/5 last:border-0 hover:bg-white/[0.03]"
                     >
                       <td className="px-4 py-3">
-                        <p className="font-medium text-white">{row.customer_name}</p>
+                        <p className="font-medium text-white">
+                          {row.customer_name}
+                          <TestBookingBadge isTest={row.is_test} />
+                        </p>
                         <p className="text-[11px] text-white/40">{row.customer_email}</p>
                       </td>
                       <td className="px-4 py-3">

@@ -77,7 +77,7 @@ serve(async (req) => {
       const { data: booking, error: fetchErr } = await supabaseAdmin
         .from("bookings")
         .select(
-          "id, status, payment_status, deposit_due_cents, price_total_cents, booking_products(payment_mode, requires_approval)",
+          "id, is_test, status, payment_status, deposit_due_cents, price_total_cents, booking_products(payment_mode, requires_approval)",
         )
         .eq("id", bookingId)
         .maybeSingle();
@@ -86,6 +86,15 @@ serve(async (req) => {
         console.error(`Booking ${bookingId} not found in database:`, fetchErr);
         return new Response(JSON.stringify({ error: "Booking not found" }), {
           status: 404,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      // A test payment only settles a test booking, and a live payment a real one.
+      if (event.livemode === booking.is_test) {
+        console.error(`Booking ${bookingId} refused: livemode=${event.livemode}`);
+        return new Response(JSON.stringify({ error: "Payment mode not accepted" }), {
+          status: 403,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }

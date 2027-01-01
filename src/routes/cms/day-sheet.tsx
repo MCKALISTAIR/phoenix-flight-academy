@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Printer, Plane, User, Phone } from "lucide-react";
 import { requireAdmin } from "@/lib/auth-guards";
+import { TestBookingBadge } from "@/components/cms/test-booking-badge";
 import { getDaySheet } from "@/lib/dashboard.functions";
 
 export const Route = createFileRoute("/cms/day-sheet")({
@@ -146,7 +147,10 @@ function DaySheetPage() {
                   {time(f.startsAt)}–{time(f.endsAt)}
                 </span>
                 <div className="space-y-1">
-                  <p className="text-sm font-semibold text-white">{f.customerName}</p>
+                  <p className="text-sm font-semibold text-white">
+                    {f.customerName}
+                    <TestBookingBadge isTest={f.isTest} />
+                  </p>
                   <p className="text-xs text-white/50">{f.productName}</p>
                   <div className="flex flex-wrap items-center gap-3 text-xs text-white/60">
                     <span className="flex items-center gap-1">

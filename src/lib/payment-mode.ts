@@ -10,3 +10,14 @@ export type PaymentMode = "sandbox" | "live";
 export function resolvePaymentMode(buildMode: string | undefined): PaymentMode {
   return buildMode === "development" ? "sandbox" : "live";
 }
+
+/**
+ * The preview and the published site share one database, so a payment may only
+ * settle a booking made by the same kind of site. A missing marker is refused.
+ */
+export function bookingAcceptsPaymentMode(
+  booking: { is_test: boolean | null | undefined },
+  paymentMode: PaymentMode,
+): boolean {
+  return booking.is_test === (paymentMode === "sandbox");
+}

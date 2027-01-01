@@ -17,6 +17,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { requireAdmin } from "@/lib/auth-guards";
+import { TestBookingBadge } from "@/components/cms/test-booking-badge";
 import { listAllBookings, updateBookingStatus } from "@/lib/bookings.functions";
 import { useState } from "react";
 
@@ -294,7 +295,10 @@ function AdminDashboard() {
                       <div key={b.id} className="p-5 flex items-start justify-between gap-4">
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-sm font-bold text-white">{b.customer_name}</p>
+                            <p className="text-sm font-bold text-white">
+                              {b.customer_name}
+                              <TestBookingBadge isTest={b.is_test} />
+                            </p>
                             {safetyFlag && (
                               <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[10px] font-bold text-red-400">
                                 ⚠ Safety Review
@@ -389,7 +393,10 @@ function AdminDashboard() {
                               })}
                             </div>
                             <div>
-                              <p className="text-xs font-semibold text-white">{b.customer_name}</p>
+                              <p className="text-xs font-semibold text-white">
+                                {b.customer_name}
+                                <TestBookingBadge isTest={b.is_test} />
+                              </p>
                               <p className="text-[10px] text-white/40">{ac?.registration ?? "—"}</p>
                             </div>
                           </div>
@@ -416,7 +423,10 @@ function AdminDashboard() {
                           <span className="font-mono text-xs font-bold text-primary">
                             {(b as { promo_code?: string }).promo_code}
                           </span>
-                          <p className="text-[10px] text-white/40">{b.customer_name}</p>
+                          <p className="text-[10px] text-white/40">
+                            {b.customer_name}
+                            <TestBookingBadge isTest={b.is_test} />
+                          </p>
                         </div>
                         <span className="text-xs font-mono tabular-nums font-semibold text-success">
                           −
