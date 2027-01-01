@@ -4,6 +4,10 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
 import { assertMockPaymentsAllowed } from "@/lib/mock-payments-guard";
+import { bookingAcceptsPaymentMode } from "@/lib/payment-mode";
+
+const REAL_BOOKING_MESSAGE =
+  "This is a real booking. Mock payments only work on bookings made in development or preview.";
 
 /**
  * MOCK PAYMENT LAYER
@@ -98,12 +102,13 @@ export const completeMockPayment = createServerFn({ method: "POST" })
     const { data: row, error: loadErr } = await supabaseAdmin
       .from("bookings")
       .select(
-        "id, price_total_cents, deposit_due_cents, status, payment_status, booking_products(payment_mode, requires_approval)",
+        "id, is_test, price_total_cents, deposit_due_cents, status, payment_status, booking_products(payment_mode, requires_approval)",
       )
       .eq("id", data.bookingId)
       .maybeSingle();
     if (loadErr) throw new Error(loadErr.message);
     if (!row) throw new Error("Booking not found");
+    if (!bookingAcceptsPaymentMode(row, "sandbox")) throw new Error(REAL_BOOKING_MESSAGE);
     const product = (
       row as {
         booking_products: {

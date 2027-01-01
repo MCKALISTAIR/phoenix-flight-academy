@@ -21,6 +21,7 @@ import {
   Filter,
 } from "lucide-react";
 import { requireAdmin } from "@/lib/auth-guards";
+import { TestBookingBadge } from "@/components/cms/test-booking-badge";
 import {
   listAllBookings,
   updateBookingStatus,
@@ -523,6 +524,7 @@ function BookingsAdmin() {
                         <div className="flex flex-col gap-0.5">
                           <div className="flex items-center gap-2">
                             <span className="font-bold text-white">{b.customer_name}</span>
+                            <TestBookingBadge isTest={b.is_test} />
                             {safetyFlag && (
                               <span className="inline-flex items-center gap-1 rounded-full bg-red-500/15 px-2 py-0.5 text-[9px] font-black text-red-400 border border-red-500/20">
                                 <AlertCircle className="h-2.5 w-2.5" /> Safety Flag

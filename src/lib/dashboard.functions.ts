@@ -16,6 +16,7 @@ export interface DaySheetFlight {
   instructorName: string | null;
   status: string;
   paymentStatus: string;
+  isTest: boolean;
   balanceDueCents: number;
   notes: string | null;
 }
@@ -35,7 +36,7 @@ export interface DashboardSnapshot {
 }
 
 const FLIGHT_SELECT =
-  "id, starts_at, ends_at, customer_name, customer_email, customer_phone, status, payment_status, price_total_cents, amount_paid_cents, notes, booking_products(name), aircraft(registration, model), instructors(name)";
+  "id, starts_at, ends_at, customer_name, customer_email, customer_phone, status, payment_status, is_test, price_total_cents, amount_paid_cents, notes, booking_products(name), aircraft(registration, model), instructors(name)";
 
 type FlightRow = {
   id: string;
@@ -46,6 +47,7 @@ type FlightRow = {
   customer_phone: string | null;
   status: string;
   payment_status: string;
+  is_test: boolean;
   price_total_cents: number | null;
   amount_paid_cents: number | null;
   notes: string | null;
@@ -68,6 +70,7 @@ function mapFlight(row: FlightRow): DaySheetFlight {
     instructorName: row.instructors?.name ?? null,
     status: row.status,
     paymentStatus: row.payment_status,
+    isTest: row.is_test,
     balanceDueCents: Math.max(0, (row.price_total_cents ?? 0) - (row.amount_paid_cents ?? 0)),
     notes: row.notes,
   };

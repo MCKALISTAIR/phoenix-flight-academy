@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { logError } from "@/lib/log";
-import { resolvePaymentMode } from "@/lib/payment-mode";
+import { bookingAcceptsPaymentMode, resolvePaymentMode } from "@/lib/payment-mode";
 import { type StripeEnv, verifyWebhook } from "@/lib/stripe.server";
 
 /**
@@ -10,7 +10,7 @@ import { type StripeEnv, verifyWebhook } from "@/lib/stripe.server";
  * the same contract the mock payment layer used (payment_status +
  * status + approved_at). Signature is verified before any write.
  */
-async function fulfillBooking(session: Record<string, any>) {
+async function fulfillBooking(session: Record<string, any>, env: StripeEnv) {
   const bookingId = session.metadata?.bookingId;
   if (!bookingId) {
     console.warn("Payment session completed with no bookingId metadata:", session.id);
@@ -22,7 +22,7 @@ async function fulfillBooking(session: Record<string, any>) {
   const { data: booking, error: fetchErr } = await supabaseAdmin
     .from("bookings")
     .select(
-      "id, status, payment_status, deposit_due_cents, price_total_cents, booking_products(payment_mode, requires_approval)",
+      "id, is_test, status, payment_status, deposit_due_cents, price_total_cents, booking_products(payment_mode, requires_approval)",
     )
     .eq("id", bookingId)
     .maybeSingle();
@@ -30,6 +30,10 @@ async function fulfillBooking(session: Record<string, any>) {
   if (fetchErr || !booking) {
     console.error(`Booking ${bookingId} not found for session ${session.id}:`, fetchErr);
     throw new Error("Booking not found");
+  }
+
+  if (!bookingAcceptsPaymentMode(booking, env)) {
+    throw new Error(`Booking ${bookingId} does not take ${env} payments`);
   }
 
   // Idempotent: a paid booking is already fulfilled.
@@ -115,15 +119,15 @@ export const Route = createFileRoute("/api/public/payments/webhook")({
               // "unpaid" means a delayed-notification method was submitted
               // but hasn't settled — wait for the async events.
               if (session.payment_status && session.payment_status !== "unpaid") {
-                await fulfillBooking(session);
+                await fulfillBooking(session, env);
               } else if (!session.payment_status) {
                 // transaction.completed is a settled payment — fulfill.
-                await fulfillBooking(session);
+                await fulfillBooking(session, env);
               }
               break;
             }
             case "checkout.session.async_payment_succeeded":
-              await fulfillBooking(event.data.object);
+              await fulfillBooking(event.data.object, env);
               break;
             case "checkout.session.async_payment_failed":
             case "transaction.payment_failed":

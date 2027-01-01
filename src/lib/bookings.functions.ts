@@ -6,6 +6,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getRequest } from "@tanstack/react-start/server";
 import { createClient } from "@supabase/supabase-js";
 import { DEFAULT_ORG_ID } from "@/lib/constants";
+import { resolvePaymentMode } from "@/lib/payment-mode";
 import { DEFAULT_TIMEZONE, localMinutesAndWeekday, addDaysKeepingLocalTime } from "@/lib/timezone";
 import {
   instructorWindowCovers,
@@ -405,6 +406,7 @@ export const createBooking = createServerFn({ method: "POST" })
       promo_code: validatedPromoCode,
       discount_applied_cents: discountAppliedCents,
       organization_id: DEFAULT_ORG_ID,
+      is_test: resolvePaymentMode(import.meta.env.MODE) === "sandbox",
     };
 
     // Insert first booking

@@ -7,7 +7,7 @@ import {
   getStripeErrorMessage,
 } from "@/lib/stripe.server";
 import { logError } from "@/lib/log";
-import { resolvePaymentMode } from "@/lib/payment-mode";
+import { bookingAcceptsPaymentMode, resolvePaymentMode } from "@/lib/payment-mode";
 import { PAYMENT_UNAVAILABLE_MESSAGE } from "@/lib/payment-messages";
 
 type CheckoutResult = { clientSecret: string } | { error: string };
@@ -91,12 +91,21 @@ export const createBookingCheckout = createServerFn({ method: "POST" })
       const { data: row, error } = await supabaseAdmin
         .from("bookings")
         .select(
-          "id, price_total_cents, deposit_due_cents, payment_status, status, customer_email, customer_name, starts_at, booking_products(name, payment_mode)",
+          "id, is_test, price_total_cents, deposit_due_cents, payment_status, status, customer_email, customer_name, starts_at, booking_products(name, payment_mode)",
         )
         .eq("id", data.bookingId)
         .maybeSingle();
       if (error) throw new Error(error.message);
       if (!row) throw new Error("Booking not found");
+
+      const paymentMode = resolvePaymentMode(import.meta.env.MODE);
+      if (!bookingAcceptsPaymentMode(row, paymentMode)) {
+        logError(
+          "createBookingCheckout",
+          `Booking ${row.id} does not take ${paymentMode} payments`,
+        );
+        return { error: PAYMENT_UNAVAILABLE_MESSAGE };
+      }
 
       const product = (row as { booking_products: { name: string; payment_mode: string } | null })
         .booking_products;
@@ -120,7 +129,7 @@ export const createBookingCheckout = createServerFn({ method: "POST" })
 
       let session: Stripe.Checkout.Session;
       try {
-        const stripe = createStripeClient(resolvePaymentMode(import.meta.env.MODE));
+        const stripe = createStripeClient(paymentMode);
 
         session = await stripe.checkout.sessions.create({
           line_items: [

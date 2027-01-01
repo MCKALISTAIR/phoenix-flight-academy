@@ -504,6 +504,7 @@ export type Database = {
           ends_at: string
           id: string
           instructor_id: string | null
+          is_test: boolean
           notes: string | null
           organization_id: string
           payment_status: Database["public"]["Enums"]["booking_payment_status"]
@@ -534,6 +535,7 @@ export type Database = {
           ends_at: string
           id?: string
           instructor_id?: string | null
+          is_test?: boolean
           notes?: string | null
           organization_id: string
           payment_status?: Database["public"]["Enums"]["booking_payment_status"]
@@ -564,6 +566,7 @@ export type Database = {
           ends_at?: string
           id?: string
           instructor_id?: string | null
+          is_test?: boolean
           notes?: string | null
           organization_id?: string
           payment_status?: Database["public"]["Enums"]["booking_payment_status"]
