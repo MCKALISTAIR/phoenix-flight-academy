@@ -14,6 +14,7 @@ import {
 } from "@/lib/instructor-availability";
 
 
+// The restrict_customer_booking_insert() database trigger repeats this pricing. Keep the two in step.
 function computePrice(
   product: {
     kind: "experience" | "lesson" | "self_hire";
